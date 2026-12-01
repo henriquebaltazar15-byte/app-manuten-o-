@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Reforma Pro</string>
+    <string name="login_subtitle">Gestão completa de obras, orçamentos e finanças</string>
+    <string name="sign_in_google">Entrar com Google</string>
+    <string name="nav_dashboard">Painel</string>
+    <string name="nav_quotes">Orçamentos</string>
+    <string name="nav_works">Obras</string>
+    <string name="nav_finance">Financeiro</string>
+    <string name="nav_more">Cadastros</string>
+    <string name="error_generic">Ocorreu um erro. Tente novamente.</string>
+</resources>

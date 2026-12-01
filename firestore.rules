@@ -1,0 +1,392 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptInt(data, key, minVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal);
+    }
+
+    function isValidTimestampsOnCreate(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidTimestampsOnUpdate(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidCompanyProfile(data, userId) {
+      return data.userId == userId &&
+             data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+             isOptString(data, 'phone', 40) &&
+             isOptString(data, 'whatsapp', 40) &&
+             isOptString(data, 'email', 120) &&
+             isOptString(data, 'documentNumber', 40) &&
+             isOptString(data, 'address', 300) &&
+             isOptString(data, 'defaultTerms', 2000) &&
+             isOptInt(data, 'nextQuoteSeq', 1) &&
+             isOptInt(data, 'nextWorkOrderSeq', 1);
+    }
+
+    function isValidClient(data, userId) {
+      return data.userId == userId &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 160 &&
+             isOptString(data, 'documentNumber', 40) &&
+             isOptString(data, 'phone', 40) &&
+             isOptString(data, 'whatsapp', 40) &&
+             isOptString(data, 'email', 120) &&
+             isOptString(data, 'cep', 20) &&
+             isOptString(data, 'street', 160) &&
+             isOptString(data, 'number', 30) &&
+             isOptString(data, 'complement', 120) &&
+             isOptString(data, 'neighborhood', 120) &&
+             isOptString(data, 'city', 120) &&
+             isOptString(data, 'state', 40) &&
+             isOptString(data, 'notes', 2000);
+    }
+
+    function isValidServiceItem(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 60 &&
+             data.defaultLaborPrice is number && data.defaultLaborPrice >= 0 &&
+             (!( 'estimatedMaterialPrice' in data ) || (data.estimatedMaterialPrice is number && data.estimatedMaterialPrice >= 0)) &&
+             isOptString(data, 'description', 1000) &&
+             isOptString(data, 'estimatedDuration', 80) &&
+             isOptString(data, 'notes', 1000);
+    }
+
+    function isValidServiceCategory(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100;
+    }
+
+    function isValidQuote(data, userId) {
+      return data.userId == userId &&
+             data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.status in ['EM_ELABORACAO', 'AGUARDANDO_ENVIO', 'ENVIADO', 'AGUARDANDO_APROVACAO', 'APROVADO', 'RECUSADO', 'EXPIRADO', 'CANCELADO'] &&
+             data.materialResponsibility in ['EMPRESA', 'CLIENTE', 'PARCIAL'] &&
+             data.templateFlag is bool &&
+             data.items is list && data.items.size() <= 80 && (data.items.size() == 0 || data.items[0] is map) &&
+             data.laborTotal is number && data.laborTotal >= 0 &&
+             data.materialTotal is number && data.materialTotal >= 0 &&
+             data.subtotal is number && data.subtotal >= 0 &&
+             data.discount is number && data.discount >= 0 &&
+             data.additions is number && data.additions >= 0 &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             isOptString(data, 'clientId', 128) &&
+             isOptString(data, 'clientName', 160) &&
+             isOptString(data, 'clientPhone', 40) &&
+             isOptString(data, 'clientWhatsapp', 40) &&
+             isOptString(data, 'serviceAddress', 300) &&
+             isOptInt(data, 'issueDateMillis', 0) &&
+             isOptInt(data, 'validUntilMillis', 0) &&
+             isOptString(data, 'generalDescription', 2000) &&
+             isOptString(data, 'estimatedDeadline', 120) &&
+             isOptString(data, 'paymentMethod', 200) &&
+             isOptString(data, 'notes', 2000) &&
+             isOptString(data, 'warranty', 500) &&
+             isOptString(data, 'templateName', 160) &&
+             isOptString(data, 'convertedWorkOrderId', 128);
+    }
+
+    function isValidWorkOrder(data, userId) {
+      return data.userId == userId &&
+             data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.status in ['AGUARDANDO_INICIO', 'AGENDADA', 'EM_ANDAMENTO', 'PAUSADA', 'AGUARDANDO_MATERIAL', 'AGUARDANDO_CLIENTE', 'CONCLUIDA', 'CANCELADA'] &&
+             data.contractedValue is number && data.contractedValue >= 0 &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             data.stages is list && data.stages.size() <= 50 && (data.stages.size() == 0 || data.stages[0] is map) &&
+             isOptString(data, 'clientId', 128) &&
+             isOptString(data, 'clientName', 160) &&
+             isOptString(data, 'clientPhone', 40) &&
+             isOptString(data, 'clientWhatsapp', 40) &&
+             isOptString(data, 'address', 300) &&
+             isOptString(data, 'quoteId', 128) &&
+             isOptString(data, 'quoteNumber', 40) &&
+             isOptString(data, 'description', 2000) &&
+             isOptInt(data, 'scheduledDateMillis', 0) &&
+             isOptInt(data, 'startDateMillis', 0) &&
+             isOptInt(data, 'expectedEndDateMillis', 0) &&
+             isOptInt(data, 'completedDateMillis', 0) &&
+             isOptString(data, 'responsibleName', 160) &&
+             isOptString(data, 'teamMembers', 500) &&
+             isOptString(data, 'materialsUsed', 2000) &&
+             isOptString(data, 'notes', 2000);
+    }
+
+    function isValidPhotoRecord(data, userId) {
+      return data.userId == userId &&
+             data.workOrderId is string && data.workOrderId.size() >= 1 && data.workOrderId.size() <= 128 &&
+             data.stage in ['ANTES', 'DURANTE', 'DEPOIS'] &&
+             data.localPath is string && data.localPath.size() >= 1 && data.localPath.size() <= 500 &&
+             data.capturedAtMillis is int && data.capturedAtMillis >= 0 &&
+             isOptString(data, 'workOrderTitle', 200) &&
+             isOptString(data, 'clientId', 128) &&
+             isOptString(data, 'clientName', 160) &&
+             isOptString(data, 'description', 500);
+    }
+
+    function isValidPaymentRecord(data, userId) {
+      return data.userId == userId &&
+             data.amount is number && data.amount >= 0 &&
+             data.dateMillis is int && data.dateMillis >= 0 &&
+             data.paymentMethod in ['PIX', 'DINHEIRO', 'CARTAO', 'TRANSFERENCIA', 'BOLETO', 'OUTROS'] &&
+             data.status in ['RECEBIDO', 'PENDENTE', 'CANCELADO'] &&
+             isOptString(data, 'clientId', 128) &&
+             isOptString(data, 'clientName', 160) &&
+             isOptString(data, 'workOrderId', 128) &&
+             isOptString(data, 'workOrderTitle', 200) &&
+             isOptString(data, 'receivableId', 128) &&
+             isOptString(data, 'description', 500);
+    }
+
+    function isValidReceivableRecord(data, userId) {
+      return data.userId == userId &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.contractedAmount is number && data.contractedAmount >= 0 &&
+             data.downPayment is number && data.downPayment >= 0 &&
+             data.installmentCount is int && data.installmentCount >= 1 && data.installmentCount <= 60 &&
+             data.installmentValue is number && data.installmentValue >= 0 &&
+             data.paidAmount is number && data.paidAmount >= 0 &&
+             data.dueDateMillis is int && data.dueDateMillis >= 0 &&
+             data.status in ['PENDENTE', 'PAGO', 'PARCIALMENTE_PAGO', 'ATRASADO'] &&
+             data.installments is list && data.installments.size() <= 60 && (data.installments.size() == 0 || data.installments[0] is map) &&
+             isOptString(data, 'clientId', 128) &&
+             isOptString(data, 'clientName', 160) &&
+             isOptString(data, 'workOrderId', 128) &&
+             isOptString(data, 'workOrderTitle', 200);
+    }
+
+    function isValidExpenseRecord(data, userId) {
+      return data.userId == userId &&
+             data.category in ['COMPRA_MATERIAIS', 'FERRAMENTAS', 'COMBUSTIVEL', 'TRANSPORTE', 'ALIMENTACAO', 'AJUDANTES', 'TERCEIRIZADOS', 'MANUTENCAO', 'OUTROS'] &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.amount is number && data.amount >= 0 &&
+             data.dateMillis is int && data.dateMillis >= 0 &&
+             data.paymentMethod in ['PIX', 'DINHEIRO', 'CARTAO', 'TRANSFERENCIA', 'BOLETO', 'OUTROS'] &&
+             isOptString(data, 'workOrderId', 128) &&
+             isOptString(data, 'workOrderTitle', 200) &&
+             isOptString(data, 'supplier', 160) &&
+             isOptString(data, 'notes', 1000);
+    }
+
+    function isValidAppointment(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.type in ['VISITA_TECNICA', 'EXECUCAO_SERVICO', 'VISTORIA', 'ORCAMENTO'] &&
+             data.dateTimeMillis is int && data.dateTimeMillis >= 0 &&
+             data.status in ['AGENDADO', 'CONCLUIDO', 'CANCELADO'] &&
+             isOptString(data, 'clientId', 128) &&
+             isOptString(data, 'clientName', 160) &&
+             isOptString(data, 'clientPhone', 40) &&
+             isOptString(data, 'workOrderId', 128) &&
+             isOptString(data, 'address', 300) &&
+             isOptString(data, 'notes', 1000);
+    }
+
+    // --- Collection Rules under /users/{userId} ---
+    match /users/{userId}/settings/{settingId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(settingId);
+      allow create: if isOwner(userId) && isValidId(settingId) &&
+                       incoming().keys().hasAll(['userId', 'companyName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'companyName', 'phone', 'whatsapp', 'email', 'documentNumber', 'address', 'defaultTerms', 'nextQuoteSeq', 'nextWorkOrderSeq', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidCompanyProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(settingId) &&
+                       isValidCompanyProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'phone', 'whatsapp', 'email', 'documentNumber', 'address', 'defaultTerms', 'nextQuoteSeq', 'nextWorkOrderSeq', 'updatedAt']);
+    }
+
+    match /users/{userId}/clients/{clientId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(clientId);
+      allow create: if isOwner(userId) && isValidId(clientId) &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'documentNumber', 'phone', 'whatsapp', 'email', 'cep', 'street', 'number', 'complement', 'neighborhood', 'city', 'state', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidClient(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(clientId) &&
+                       isValidClient(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'documentNumber', 'phone', 'whatsapp', 'email', 'cep', 'street', 'number', 'complement', 'neighborhood', 'city', 'state', 'notes', 'updatedAt']);
+    }
+
+    match /users/{userId}/services/{serviceId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(serviceId);
+      allow create: if isOwner(userId) && isValidId(serviceId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'category', 'unit', 'defaultLaborPrice', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'category', 'description', 'unit', 'defaultLaborPrice', 'estimatedMaterialPrice', 'estimatedDuration', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidServiceItem(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(serviceId) &&
+                       isValidServiceItem(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'unit', 'defaultLaborPrice', 'estimatedMaterialPrice', 'estimatedDuration', 'notes', 'updatedAt']);
+    }
+
+    match /users/{userId}/categories/{categoryId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(categoryId);
+      allow create: if isOwner(userId) && isValidId(categoryId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidServiceCategory(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(categoryId) &&
+                       isValidServiceCategory(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+    }
+
+    match /users/{userId}/quotes/{quoteId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(quoteId);
+      allow create: if isOwner(userId) && isValidId(quoteId) &&
+                       incoming().keys().hasAll(['userId', 'quoteNumber', 'title', 'status', 'items', 'laborTotal', 'materialTotal', 'subtotal', 'discount', 'additions', 'totalAmount', 'materialResponsibility', 'templateFlag', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'quoteNumber', 'clientId', 'clientName', 'clientPhone', 'clientWhatsapp', 'serviceAddress', 'issueDateMillis', 'validUntilMillis', 'title', 'generalDescription', 'materialResponsibility', 'items', 'laborTotal', 'materialTotal', 'subtotal', 'discount', 'additions', 'totalAmount', 'estimatedDeadline', 'paymentMethod', 'notes', 'warranty', 'status', 'templateFlag', 'templateName', 'convertedWorkOrderId', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidQuote(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(quoteId) &&
+                       isValidQuote(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['quoteNumber', 'clientId', 'clientName', 'clientPhone', 'clientWhatsapp', 'serviceAddress', 'issueDateMillis', 'validUntilMillis', 'title', 'generalDescription', 'materialResponsibility', 'items', 'laborTotal', 'materialTotal', 'subtotal', 'discount', 'additions', 'totalAmount', 'estimatedDeadline', 'paymentMethod', 'notes', 'warranty', 'status', 'templateFlag', 'templateName', 'convertedWorkOrderId', 'updatedAt']);
+    }
+
+    match /users/{userId}/workOrders/{workOrderId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(workOrderId);
+      allow create: if isOwner(userId) && isValidId(workOrderId) &&
+                       incoming().keys().hasAll(['userId', 'orderNumber', 'title', 'status', 'contractedValue', 'progressPercent', 'stages', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'orderNumber', 'clientId', 'clientName', 'clientPhone', 'clientWhatsapp', 'address', 'quoteId', 'quoteNumber', 'title', 'description', 'scheduledDateMillis', 'startDateMillis', 'expectedEndDateMillis', 'completedDateMillis', 'responsibleName', 'teamMembers', 'materialsUsed', 'contractedValue', 'status', 'stages', 'progressPercent', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidWorkOrder(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(workOrderId) &&
+                       isValidWorkOrder(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['orderNumber', 'clientId', 'clientName', 'clientPhone', 'clientWhatsapp', 'address', 'quoteId', 'quoteNumber', 'title', 'description', 'scheduledDateMillis', 'startDateMillis', 'expectedEndDateMillis', 'completedDateMillis', 'responsibleName', 'teamMembers', 'materialsUsed', 'contractedValue', 'status', 'stages', 'progressPercent', 'notes', 'updatedAt']);
+    }
+
+    match /users/{userId}/photos/{photoId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(photoId);
+      allow create: if isOwner(userId) && isValidId(photoId) &&
+                       incoming().keys().hasAll(['userId', 'workOrderId', 'stage', 'localPath', 'capturedAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'workOrderId', 'workOrderTitle', 'clientId', 'clientName', 'stage', 'localPath', 'description', 'capturedAtMillis', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidPhotoRecord(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(photoId) &&
+                       isValidPhotoRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['workOrderId', 'workOrderTitle', 'clientId', 'clientName', 'stage', 'localPath', 'description', 'capturedAtMillis', 'updatedAt']);
+    }
+
+    match /users/{userId}/payments/{paymentId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(paymentId);
+      allow create: if isOwner(userId) && isValidId(paymentId) &&
+                       incoming().keys().hasAll(['userId', 'amount', 'dateMillis', 'paymentMethod', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'clientId', 'clientName', 'workOrderId', 'workOrderTitle', 'receivableId', 'amount', 'dateMillis', 'paymentMethod', 'description', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidPaymentRecord(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(paymentId) &&
+                       isValidPaymentRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'clientName', 'workOrderId', 'workOrderTitle', 'receivableId', 'amount', 'dateMillis', 'paymentMethod', 'description', 'status', 'updatedAt']);
+    }
+
+    match /users/{userId}/receivables/{receivableId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(receivableId);
+      allow create: if isOwner(userId) && isValidId(receivableId) &&
+                       incoming().keys().hasAll(['userId', 'description', 'contractedAmount', 'downPayment', 'installmentCount', 'installmentValue', 'paidAmount', 'dueDateMillis', 'status', 'installments', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'clientId', 'clientName', 'workOrderId', 'workOrderTitle', 'description', 'contractedAmount', 'downPayment', 'installmentCount', 'installmentValue', 'paidAmount', 'dueDateMillis', 'status', 'installments', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidReceivableRecord(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(receivableId) &&
+                       isValidReceivableRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'clientName', 'workOrderId', 'workOrderTitle', 'description', 'contractedAmount', 'downPayment', 'installmentCount', 'installmentValue', 'paidAmount', 'dueDateMillis', 'status', 'installments', 'updatedAt']);
+    }
+
+    match /users/{userId}/expenses/{expenseId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(expenseId);
+      allow create: if isOwner(userId) && isValidId(expenseId) &&
+                       incoming().keys().hasAll(['userId', 'category', 'description', 'amount', 'dateMillis', 'paymentMethod', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'workOrderId', 'workOrderTitle', 'category', 'description', 'supplier', 'amount', 'dateMillis', 'paymentMethod', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidExpenseRecord(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(expenseId) &&
+                       isValidExpenseRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['workOrderId', 'workOrderTitle', 'category', 'description', 'supplier', 'amount', 'dateMillis', 'paymentMethod', 'notes', 'updatedAt']);
+    }
+
+    match /users/{userId}/appointments/{appointmentId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(appointmentId);
+      allow create: if isOwner(userId) && isValidId(appointmentId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'type', 'dateTimeMillis', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'clientId', 'clientName', 'clientPhone', 'workOrderId', 'title', 'type', 'address', 'dateTimeMillis', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isValidAppointment(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(appointmentId) &&
+                       isValidAppointment(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'clientName', 'clientPhone', 'workOrderId', 'title', 'type', 'address', 'dateTimeMillis', 'notes', 'status', 'updatedAt']);
+    }
+  }
+}

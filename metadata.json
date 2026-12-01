@@ -1,0 +1,6 @@
+{
+  "name": "Reforma Pro",
+  "description": "Sistema profissional de gestão de serviços, clientes, orçamentos em PDF, obras, registro fotográfico e controle financeiro para reformas residenciais.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

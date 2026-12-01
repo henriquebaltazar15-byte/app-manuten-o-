@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "Configurações da empresa para orçamentos em PDF e sequência numérica.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "email": { "type": "string" },
+        "documentNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "defaultTerms": { "type": "string" },
+        "nextQuoteSeq": { "type": "integer" },
+        "nextWorkOrderSeq": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "companyName", "createdAt", "updatedAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Cadastro completo de cliente residencial ou comercial.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "documentNumber": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "email": { "type": "string" },
+        "cep": { "type": "string" },
+        "street": { "type": "string" },
+        "number": { "type": "string" },
+        "complement": { "type": "string" },
+        "neighborhood": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "fullName", "createdAt", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Serviço da biblioteca de serviços executados pela empresa.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "unit": { "type": "string" },
+        "defaultLaborPrice": { "type": "number" },
+        "estimatedMaterialPrice": { "type": "number" },
+        "estimatedDuration": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "name", "category", "unit", "defaultLaborPrice", "createdAt", "updatedAt"]
+    },
+    "ServiceCategory": {
+      "title": "ServiceCategory",
+      "description": "Categoria personalizada de serviços.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Orçamento completo por etapas com itens, materiais, mão de obra e modelo reutilizável.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quoteNumber": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientPhone": { "type": "string" },
+        "clientWhatsapp": { "type": "string" },
+        "serviceAddress": { "type": "string" },
+        "issueDateMillis": { "type": "integer" },
+        "validUntilMillis": { "type": "integer" },
+        "title": { "type": "string" },
+        "generalDescription": { "type": "string" },
+        "materialResponsibility": { "type": "string", "enum": ["EMPRESA", "CLIENTE", "PARCIAL"] },
+        "items": { "type": "array" },
+        "laborTotal": { "type": "number" },
+        "materialTotal": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "additions": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "estimatedDeadline": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "notes": { "type": "string" },
+        "warranty": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["EM_ELABORACAO", "AGUARDANDO_ENVIO", "ENVIADO", "AGUARDANDO_APROVACAO", "APROVADO", "RECUSADO", "EXPIRADO", "CANCELADO"]
+        },
+        "templateFlag": { "type": "boolean" },
+        "templateName": { "type": "string" },
+        "convertedWorkOrderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "quoteNumber", "title", "status", "items", "laborTotal", "materialTotal", "subtotal", "discount", "additions", "totalAmount", "materialResponsibility", "templateFlag", "createdAt", "updatedAt"]
+    },
+    "WorkOrder": {
+      "title": "WorkOrder",
+      "description": "Obra ou ordem de serviço com etapas, progresso percentual, equipe e materiais.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientPhone": { "type": "string" },
+        "clientWhatsapp": { "type": "string" },
+        "address": { "type": "string" },
+        "quoteId": { "type": "string" },
+        "quoteNumber": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "scheduledDateMillis": { "type": "integer" },
+        "startDateMillis": { "type": "integer" },
+        "expectedEndDateMillis": { "type": "integer" },
+        "completedDateMillis": { "type": "integer" },
+        "responsibleName": { "type": "string" },
+        "teamMembers": { "type": "string" },
+        "materialsUsed": { "type": "string" },
+        "contractedValue": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["AGUARDANDO_INICIO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_MATERIAL", "AGUARDANDO_CLIENTE", "CONCLUIDA", "CANCELADA"]
+        },
+        "stages": { "type": "array" },
+        "progressPercent": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "orderNumber", "title", "status", "contractedValue", "progressPercent", "stages", "createdAt", "updatedAt"]
+    },
+    "PhotoRecord": {
+      "title": "PhotoRecord",
+      "description": "Registro fotográfico vinculado a obra e cliente (antes, durante, depois).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "workOrderId": { "type": "string" },
+        "workOrderTitle": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "stage": { "type": "string", "enum": ["ANTES", "DURANTE", "DEPOIS"] },
+        "localPath": { "type": "string" },
+        "description": { "type": "string" },
+        "capturedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "workOrderId", "stage", "localPath", "capturedAtMillis", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Receita / pagamento recebido de cliente ou obra.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "workOrderId": { "type": "string" },
+        "workOrderTitle": { "type": "string" },
+        "receivableId": { "type": "string" },
+        "amount": { "type": "number" },
+        "dateMillis": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["PIX", "DINHEIRO", "CARTAO", "TRANSFERENCIA", "BOLETO", "OUTROS"] },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["RECEBIDO", "PENDENTE", "CANCELADO"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "amount", "dateMillis", "paymentMethod", "status", "createdAt", "updatedAt"]
+    },
+    "ReceivableRecord": {
+      "title": "ReceivableRecord",
+      "description": "Conta a receber com entrada, parcelas, vencimentos e pagamentos parciais.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "workOrderId": { "type": "string" },
+        "workOrderTitle": { "type": "string" },
+        "description": { "type": "string" },
+        "contractedAmount": { "type": "number" },
+        "downPayment": { "type": "number" },
+        "installmentCount": { "type": "integer" },
+        "installmentValue": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueDateMillis": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDENTE", "PAGO", "PARCIALMENTE_PAGO", "ATRASADO"] },
+        "installments": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "description", "contractedAmount", "downPayment", "installmentCount", "installmentValue", "paidAmount", "dueDateMillis", "status", "installments", "createdAt", "updatedAt"]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Despesa operacional da empresa ou vinculada a uma obra.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "workOrderId": { "type": "string" },
+        "workOrderTitle": { "type": "string" },
+        "category": { "type": "string", "enum": ["COMPRA_MATERIAIS", "FERRAMENTAS", "COMBUSTIVEL", "TRANSPORTE", "ALIMENTACAO", "AJUDANTES", "TERCEIRIZADOS", "MANUTENCAO", "OUTROS"] },
+        "description": { "type": "string" },
+        "supplier": { "type": "string" },
+        "amount": { "type": "number" },
+        "dateMillis": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["PIX", "DINHEIRO", "CARTAO", "TRANSFERENCIA", "BOLETO", "OUTROS"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "category", "description", "amount", "dateMillis", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Agendamento de visita técnica, orçamento, vistoria ou execução de serviço.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientPhone": { "type": "string" },
+        "workOrderId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["VISITA_TECNICA", "EXECUCAO_SERVICO", "VISTORIA", "ORCAMENTO"] },
+        "address": { "type": "string" },
+        "dateTimeMillis": { "type": "integer" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["AGENDADO", "CONCLUIDO", "CANCELADO"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "title", "type", "dateTimeMillis", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanyProfile" },
+      "description": "Configurações e dados da empresa do usuário autenticado."
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Clientes cadastrados pelo usuário autenticado."
+    },
+    "/users/{userId}/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Catálogo de serviços da empresa."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ServiceCategory" },
+      "description": "Categorias personalizadas de serviços."
+    },
+    "/users/{userId}/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/Quote" },
+      "description": "Orçamentos e modelos reutilizáveis."
+    },
+    "/users/{userId}/workOrders/{workOrderId}": {
+      "schema": { "$ref": "#/entities/WorkOrder" },
+      "description": "Obras e ordens de serviço."
+    },
+    "/users/{userId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/PhotoRecord" },
+      "description": "Metadados de fotos vinculadas às obras e clientes."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Receitas e pagamentos recebidos."
+    },
+    "/users/{userId}/receivables/{receivableId}": {
+      "schema": { "$ref": "#/entities/ReceivableRecord" },
+      "description": "Contas a receber e parcelas."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Despesas da empresa e de obras."
+    },
+    "/users/{userId}/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Agenda de visitas técnicas e serviços."
+    }
+  }
+}
